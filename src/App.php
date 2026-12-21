@@ -53,7 +53,7 @@ class App extends \Hubleto\Framework\App
     return '
       <div class="app-main-title"><a href="' . $this->env()->projectUrl . '/' . $this->manifest['rootUrlSlug'] . '">
         <i class="mr-2 ' . $this->manifest['icon'] . '"></i>
-        ' . $this->translate($this->manifest['name']) . '
+        ' . $this->manifest['nameTranslated'] . '
       </a></div>
     ';
 
