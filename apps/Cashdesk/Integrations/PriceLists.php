@@ -27,7 +27,7 @@ class PriceLists extends \Hubleto\Erp\Core
     /** @var \Hubleto\App\Community\PriceLists\Services\Integrations */
     $priceListsIntegrations = $this->getService(\Hubleto\App\Community\PriceLists\Services\Integrations::class);
     $priceListsIntegrations->addItemAdapter($this->app, ReceiptItem::class, [
-      'productField' => 'id_product', 'quantityField' => 'quantity',
+      'productField' => 'id_product', 'quantityField' => 'amount',
       'priceField' => 'unit_price_excl_vat', 'discountField' => null, 'vatField' => 'vat_percent',
       'outputMap' => [
         'unit_price_excl_vat' => 'unit_price_excl_vat', 'unit_vat' => 'unit_vat', 'unit_price_incl_vat' => 'unit_price_incl_vat',

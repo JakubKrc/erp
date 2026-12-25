@@ -14,20 +14,28 @@ const componentName = 'FormReceipt'; // must be the same as the exported const
 const parentApp = 'Hubleto/App/Community/Cashdesk';
 const T = new Translator(parentApp + '/Loader', 'Components/' + componentName);
 
+/** Prices of an item, calculated from its values in the form. The server calculates the saved ones in the same way. */
+const calculateItemPrices = (item: any) => {
+  const unitPriceInclVat = (item.unit_price_excl_vat ?? 0) * (1 + (item.vat_percent ?? 0) / 100);
+  return {unitPriceInclVat: unitPriceInclVat, totalPriceInclVat: unitPriceInclVat * (item.amount ?? 0)};
+}
+
 /** TabDefault */
 const TabDefault = (props: FormReceiptProps) => {
   const form = React.useContext(FormMetaContext);
   const COMPANY: any = useRecordField('COMPANY', {});
-  const ITEMS: any = useRecordField('ITEMS', {});
+  const ITEMS: any = useRecordField('ITEMS', []);
   const CASH_REGISTER: any = useRecordField('CASH_REGISTER', {});
   const number: string = useRecordField('number', '');
   const created: string = useRecordField('created', '');
-  const totalPriceInclVat: number = useRecordField('total_price_incl_vat', 0);
-  
+
+  let totalPriceInclVat = 0;
+  for (const item of ITEMS) {
+    totalPriceInclVat += calculateItemPrices(item).totalPriceInclVat;
+  }
+
   const updateItem = (index: number, newItem: any) => {
-    let newITEMS = ITEMS;
-    if (!newITEMS[index]) newITEMS[index] = {};
-    newITEMS[index].id_receipt = { _useMasterRecordId_: true };
+    let newITEMS = [...ITEMS];
     newITEMS[index] = {...newITEMS[index], ...newItem};
     form.changeRecord({ITEMS: newITEMS});
   }
@@ -44,27 +52,37 @@ return <div className='flex gap-2'>
           <tr>
             <th>{T.translate('Product')}</th>
             <th>{T.translate('Qty.')}</th>
-            <th>{T.translate('Unit price incl. VAT (€)')}</th>
+            <th>{T.translate('Unit price excl. VAT (€)')}</th>
             <th>{T.translate('VAT (%)')}</th>
             <th>{T.translate('Total price incl. VAT (€)')}</th>
           </tr>
         </thead>
         <tbody>
-          {ITEMS ? ITEMS.map((item, index) => {
-            return <tr>
+          {ITEMS.map((item, index) => {
+            return <tr key={index}>
               <td>
                 <LookupInput
                   model='Hubleto/App/Community/Products/Models/Product'
                   value={item.id_product}
                   cssClass='font-bold'
-                  onChange={(input: any, value: any) => { updateItem(index, {id_product: value}); }}
+                  onChange={(input: any, value: any) => {
+                    const product = input.data?.find((option: any) => option.id == value);
+                    updateItem(index, {id_product: value, PRODUCT: {name: product?._LOOKUP}});
+                  }}
                 ></LookupInput>
               </td>
               <td>
                 <IntInput
-                  value={item.quantity}
+                  value={item.amount}
                   description={{decimals: 4, unit: 'x'}}
-                  onChange={(input: any, value: any) => { updateItem(index, {quantity: value}); }}
+                  onChange={(input: any, value: any) => { updateItem(index, {amount: value}); }}
+                ></IntInput>
+              </td>
+              <td>
+                <IntInput
+                  value={item.unit_price_excl_vat}
+                  description={{decimals: 4, unit: '€'}}
+                  onChange={(input: any, value: any) => { updateItem(index, {unit_price_excl_vat: value}); }}
                 ></IntInput>
               </td>
               <td>
@@ -75,29 +93,16 @@ return <div className='flex gap-2'>
                 ></IntInput>
               </td>
               <td>
-                <IntInput
-                  value={item.unit_price_excl_vat}
-                  description={{decimals: 4, unit: '€'}}
-                  onChange={(input: any, value: any) => { updateItem(index, {unit_price_incl_vat: value}); }}
-                ></IntInput>
-              </td>
-              <td>
-                <IntInput
-                  value={item.total_price_incl_vat}
-                  description={{decimals: 4, unit: '€'}}
-                  onChange={(input: any, value: any) => { updateItem(index, {total_price_incl_vat: value}); }}
-                ></IntInput>
+                {globalThis.hubleto.numberFormat(calculateItemPrices(item).totalPriceInclVat, 2, ",", " ")} €
               </td>
             </tr>;
-          }) : null}
+          })}
         </tbody>
       </table>
       <button
         className='btn btn-add mt-2'
         onClick={() => {
-          let newITEMS = ITEMS;
-          newITEMS.push({});
-          form.changeRecord({ITEMS: newITEMS});
+          form.changeRecord({ITEMS: [...ITEMS, {id_receipt: {_useMasterRecordId_: true}}]});
         }}
       >
         <span className='icon'><i className='fas fa-plus'></i></span>
@@ -126,18 +131,19 @@ return <div className='flex gap-2'>
           {T.translate('RECEIPT')} #{number}
         </div>
         <div className='border-dashed border-b p-2'>
-          {ITEMS ? ITEMS.map((item, index) => {
-            return <div className='w-full my-2'>
-              <div className='text-blue-400'>{item.PRODUCT.ean ?? '-'}</div>
-              <div className='font-bold'>{item.PRODUCT.name}</div>
+          {ITEMS.map((item, index) => {
+            const itemPrices = calculateItemPrices(item);
+            return <div className='w-full my-2' key={index}>
+              <div className='text-blue-400'>{item.PRODUCT?.ean}</div>
+              <div className='font-bold'>{item.PRODUCT?.name}</div>
               <div className='flex gap justify-between w-full'>
-                <div>{globalThis.hubleto.numberFormat(item.quantity, 2, ",", " ")}x</div>
-                <div>{globalThis.hubleto.numberFormat(item.unit_price_incl_vat, 2, ",", " ")} €</div>
+                <div>{globalThis.hubleto.numberFormat(item.amount, 2, ",", " ")}x</div>
+                <div>{globalThis.hubleto.numberFormat(itemPrices.unitPriceInclVat, 2, ",", " ")} €</div>
                 <div>{globalThis.hubleto.numberFormat(item.vat_percent, 2, ",", " ")} %</div>
-                <div>{globalThis.hubleto.numberFormat(item.total_price_incl_vat, 2, ",", " ")} €</div>
+                <div>{globalThis.hubleto.numberFormat(itemPrices.totalPriceInclVat, 2, ",", " ")} €</div>
               </div>
             </div>;
-          }) : null}
+          })}
         </div>
         <div className='p-2 mt-2 bg-gray-600 text-white text-3xl'>
           {T.translate('TOTAL:')} {globalThis.hubleto.numberFormat(totalPriceInclVat, 2, ",", " ")} €
@@ -147,7 +153,7 @@ return <div className='flex gap-2'>
           {T.translate('Cash register identifier:')} {CASH_REGISTER.identifier}<br/>
           <br/>
           <div className='m-auto'>
-            <Barcode value={CASH_REGISTER.identifier} height={30} lineColor='#444444' margin={0} className='w-full'/>
+            {CASH_REGISTER.identifier ? <Barcode value={CASH_REGISTER.identifier} height={30} lineColor='#444444' margin={0} className='w-full'/> : null}
           </div>
         </div>
       </div>

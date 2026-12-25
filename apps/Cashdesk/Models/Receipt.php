@@ -51,8 +51,8 @@ class Receipt extends Model
       'id_cash_register' => new Lookup($this, $this->translate("Cash register"), CashRegister::class)->setRequired()->setDefaultVisible(),
       'total_price_excl_vat' => (new Decimal($this, $this->translate('Total price excl. VAT')))->setDefaultVisible()->setUnit('€'),
       'total_price_incl_vat' => (new Decimal($this, $this->translate('Total price incl. VAT')))->setDefaultVisible()->setUnit('€'),
-      'created' => (new DateTime($this, $this->translate('Created')))->setDefaultVisible()->setDefaultValue(date("Y-m-d H:i:s", strtotime("+14 days"))),
-      'sent_to_cash_register' => (new DateTime($this, $this->translate('Sent to cash register')))->setDefaultVisible()->setDefaultValue(date("Y-m-d H:i:s", strtotime("+14 days"))),
+      'created' => (new DateTime($this, $this->translate('Created')))->setDefaultVisible()->setDefaultValue(date("Y-m-d H:i:s")),
+      'sent_to_cash_register' => (new DateTime($this, $this->translate('Sent to cash register')))->setDefaultVisible(),
       'id_workflow' => (new Lookup($this, $this->translate('Workflow'), Workflow::class))->setReadonly(),
       'id_workflow_step' => (new Lookup($this, $this->translate('Workflow step'), WorkflowStep::class))->setDefaultVisible()->setReadonly(),
     ], parent::describeColumns());
@@ -86,6 +86,16 @@ class Receipt extends Model
     return $description;
   }
 
+  public function getRelationsIncludedInLoadFormData(): array|null
+  {
+    return ['COMPANY', 'CASH_REGISTER', 'ITEMS', 'ITEMS.PRODUCT'];
+  }
+
+  public function getMaxReadLevelForLoadFormData(): int
+  {
+    return 2;
+  }
+
   /**
    * [Description for getPriceCalculatorService]
    *
@@ -105,6 +115,41 @@ class Receipt extends Model
     }
 
     return $calculator;
+  }
+
+  /**
+   * Recalculates total prices of the receipt from its items.
+   *
+   * @param int $idReceipt
+   *
+   * @return void
+   *
+   */
+  public function recalculateTotalsForReceipt(int $idReceipt): void
+  {
+    $receipt = $this->record->find($idReceipt);
+    if (!$receipt) return;
+
+    /** @var ReceiptItem */
+    $mReceiptItem = $this->getModel(ReceiptItem::class);
+
+    // The calculator uses other names of the prices than receipt items.
+    $items = [];
+    foreach ($mReceiptItem->record->where('id_receipt', $idReceipt)->get() as $item) {
+      $items[] = [
+        'vat' => $item->vat_percent,
+        'price_excl_vat' => $item->total_price_excl_vat,
+        'price_vat' => $item->total_vat,
+        'price_incl_vat' => $item->total_price_incl_vat,
+      ];
+    }
+
+    $totals = $this->getPriceCalculatorService()->calculateTotals($items);
+
+    $receipt->update([
+      'total_price_excl_vat' => $totals['total_excl_vat'],
+      'total_price_incl_vat' => $totals['total_incl_vat'],
+    ]);
   }
 
 }

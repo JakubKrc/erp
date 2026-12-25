@@ -56,7 +56,7 @@
         "Receipt": "Pokladničný doklad",
         "Product": "Produkt",
         "Qty.": "Množ.",
-        "Unit price incl. VAT (€)": "Jedn. cena s DPH (€)",
+        "Unit price excl. VAT (€)": "Jedn. cena bez DPH (€)",
         "VAT (%)": "DPH (%)",
         "Total price incl. VAT (€)": "Celková cena s DPH (€)",
         "Add item": "Pridať položku",

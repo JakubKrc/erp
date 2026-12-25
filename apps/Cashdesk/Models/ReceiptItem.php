@@ -109,4 +109,18 @@ class ReceiptItem extends \Hubleto\Erp\Model
     return parent::onBeforeUpdate($record);
   }
 
+  public function onAfterCreate(array $savedRecord): array
+  {
+    $savedRecord = parent::onAfterCreate($savedRecord);
+    $this->getModel(Receipt::class)->recalculateTotalsForReceipt((int) ($savedRecord['id_receipt'] ?? 0));
+    return $savedRecord;
+  }
+
+  public function onAfterUpdate(array $originalRecord, array $savedRecord): array
+  {
+    $savedRecord = parent::onAfterUpdate($originalRecord, $savedRecord);
+    $this->getModel(Receipt::class)->recalculateTotalsForReceipt((int) ($savedRecord['id_receipt'] ?? $originalRecord['id_receipt'] ?? 0));
+    return $savedRecord;
+  }
+
 }
